@@ -401,14 +401,9 @@ func (b *Bot) portsView(ctx context.Context) (string, markup) {
 	s := b.eng.Snapshot(ctx)
 	var sb strings.Builder
 	var rows [][]button
-	var row []button
 	listed := map[int]bool{}
 	add := func(key string, text string) {
-		row = append(row, toggleBtn(key, text, b.isWatched(key)))
-		if len(row) == 2 {
-			rows = append(rows, row)
-			row = nil
-		}
+		rows = append(rows, []button{toggleBtn(key, text, b.isWatched(key))})
 	}
 	if s.PortsErr != nil {
 		sb.WriteString("⚠️ " + esc(s.PortsErr.Error()) + "\n")
@@ -423,7 +418,7 @@ func (b *Bot) portsView(ctx context.Context) (string, markup) {
 			line += " · " + esc(d)
 		}
 		sb.WriteString(line + "\n")
-		if len(rows) < 45 {
+		if len(rows) < 90 {
 			t := strconv.Itoa(p.Port)
 			if label != "" {
 				t += " " + label
@@ -446,9 +441,6 @@ func (b *Bot) portsView(ctx context.Context) (string, markup) {
 		fmt.Fprintf(&sb, "🔴 <code>%d</code> %s (not listening) ✅\n", n, esc(b.eng.Label(portKey(n), s)))
 		add(portKey(n), strconv.Itoa(n))
 	}
-	if row != nil {
-		rows = append(rows, row)
-	}
 	return sb.String(), keyboard(rows)
 }
 
@@ -466,7 +458,6 @@ func (b *Bot) dockerView(ctx context.Context) (string, markup) {
 	}
 	var sb strings.Builder
 	var rows [][]button
-	var row []button
 	fmt.Fprintf(&sb, "<b>Containers (%d)</b>\n", len(s.Containers))
 	for _, c := range s.Containers {
 		key := dockerKey(c.Name)
@@ -475,16 +466,9 @@ func (b *Bot) dockerView(ctx context.Context) (string, markup) {
 			icon = "🔴"
 		}
 		fmt.Fprintf(&sb, "%s %s %s\n", icon, watchMark(b.isWatched(key)), esc(c.Name))
-		if len(rows) < 45 {
-			row = append(row, toggleBtn(key, c.Name, b.isWatched(key)))
-			if len(row) == 2 {
-				rows = append(rows, row)
-				row = nil
-			}
+		if len(rows) < 90 {
+			rows = append(rows, []button{toggleBtn(key, c.Name, b.isWatched(key))})
 		}
-	}
-	if row != nil {
-		rows = append(rows, row)
 	}
 	return sb.String(), keyboard(rows)
 }
@@ -519,7 +503,6 @@ func (b *Bot) procsView(ctx context.Context, all bool) (string, markup) {
 	sort.Strings(names)
 	var sb strings.Builder
 	var rows [][]button
-	var row []button
 	title := "Telegram bots"
 	if all {
 		title = "All processes"
@@ -527,11 +510,7 @@ func (b *Bot) procsView(ctx context.Context, all bool) (string, markup) {
 	fmt.Fprintf(&sb, "<b>%s (%d)</b>\n", title, len(names))
 	listed := map[string]bool{}
 	addBtn := func(key, name string) {
-		row = append(row, toggleBtn(key, name, b.isWatched(key)))
-		if len(row) == 2 {
-			rows = append(rows, row)
-			row = nil
-		}
+		rows = append(rows, []button{toggleBtn(key, name, b.isWatched(key))})
 	}
 	for _, n := range names {
 		g := groups[n]
@@ -546,7 +525,7 @@ func (b *Bot) procsView(ctx context.Context, all bool) (string, markup) {
 			line += fmt.Sprintf(" ×%d", g.n)
 		}
 		sb.WriteString(line + "\n")
-		if len(rows) < 45 {
+		if len(rows) < 90 {
 			addBtn(key, n)
 		}
 	}
@@ -562,9 +541,6 @@ func (b *Bot) procsView(ctx context.Context, all bool) (string, markup) {
 	for _, id := range missing {
 		fmt.Fprintf(&sb, "🔴 %s (not running) ✅\n", esc(id))
 		addBtn(procKey(id), id)
-	}
-	if row != nil {
-		rows = append(rows, row)
 	}
 	if len(names) == 0 && len(missing) == 0 {
 		sb.WriteString("none found\n")
