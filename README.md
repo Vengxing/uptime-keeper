@@ -31,14 +31,36 @@ Commands appear in Telegram's `/` menu (registered on every start).
 | `/docker` | Containers. Tap to watch/unwatch (✅ = watched, ➖ = not watched; tap to flip) |
 | `/watching` | Watchlist with state, tap for details |
 | `/status` | One-line summary |
+| `/disks` | Current disk space and inode usage for automatically monitored local filesystems |
 | `/watch <port or container>` / `/unwatch ...` | Manage the watchlist |
 | `/name <port or container> <label>` | Manual name (`-` clears) |
 
 **New ports:** when a port starts listening for the first time you get `🆕 name :port is now listening` with a **Watch** button. The first run only records what is already running, so you are not flooded.
 
-Names are auto-picked: your manual name, else the container name, else the process working-directory name, else the process name. Nothing alerts until you watch it.
+Names are auto-picked: your manual name, else the container name, else the process working-directory name, else the process name. Ports, containers, and processes only alert after you watch them; disks are monitored automatically.
 
 Alerts: `🔴 my-bot :8080 DOWN` / `🟢 my-bot :8080 UP (down 4m)`. A target must fail `fail_threshold` checks in a row (default 3 × 30s) before it is DOWN, so blips stay quiet. Details shows error, since when, last-seen process/dir/command, and recent history.
+
+## Disk monitoring (automatic)
+
+Every VPS automatically checks its writable local disk filesystems on startup and
+every 60 seconds. Existing installations need no config changes or watch commands:
+update with `git pull && sudo ./setup.sh`, then send `/disks` to see current usage.
+The host service reads Linux mount information directly; no new packages, ports,
+credentials, or agents are needed.
+
+- One warning at **85%**, one critical alert at **95%**, and one recovery when usage
+  falls **below 80%**. There are **no repeating alerts** while a problem persists.
+- Space and inode usage are monitored independently. Inodes are file slots; running
+  out can prevent new files even when disk space remains.
+- Alerts include hostname, device, mount point, usage, and available space. A disk
+  already above a threshold at installation alerts on the first check.
+- Alert state survives restarts. After an alert, fluctuations above 80% do not
+  rearm it; a warning can still escalate to critical. Only recovery rearms both levels.
+- Root, data, and boot filesystems are included; RAM filesystems, network mounts,
+  read-only mounts, Snap loop images, and Docker overlays are excluded. Bind mounts
+  of the same filesystem are counted once. New local mounts are picked up automatically.
+- Failed readings are logged with rate limiting and never count as recovery.
 
 ## When the watcher itself is down
 

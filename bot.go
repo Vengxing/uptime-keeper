@@ -169,6 +169,10 @@ func (b *Bot) edit(ctx context.Context, chat int64, msgID int, text string, kb m
 
 // Alert is the engine's notify hook: a short line plus a Details button.
 func (b *Bot) Alert(ctx context.Context, text, key string) {
+	if key == "" {
+		b.Send(ctx, text, nil)
+		return
+	}
 	b.Send(ctx, text, keyboard([][]button{{{"Details", "d:" + key}}}))
 }
 
@@ -201,6 +205,7 @@ type update struct {
 // arguments are listed; the others are in /help.
 func (b *Bot) RegisterCommands(ctx context.Context) {
 	cmds := []map[string]string{
+		{"command": "disks", "description": "Disk space and inode usage (automatically watched)"},
 		{"command": "ports", "description": "Listening ports (tap to watch)"},
 		{"command": "docker", "description": "Docker containers (tap to watch)"},
 		{"command": "bots", "description": "Telegram bots (tap to watch)"},
@@ -283,6 +288,7 @@ func (b *Bot) rawSend(ctx context.Context, chat int64, text string) {
 }
 
 const helpText = `<b>Commands</b>
+/disks - disk space and inode usage (automatically watched)
 /ports - listening ports (tap to watch/unwatch)
 /docker - containers (tap to watch/unwatch)
 /bots - running processes such as Telegram bots (tap to watch/unwatch)
@@ -303,6 +309,8 @@ func (b *Bot) command(ctx context.Context, msg string) (string, markup) {
 	}
 	args := f[1:]
 	switch cmd {
+	case "/disks":
+		return b.disksView(), nil
 	case "/start", "/help":
 		return helpText, nil
 	case "/ports":

@@ -35,8 +35,9 @@ type Watch struct {
 }
 
 type Data struct {
-	Names map[string]string `json:"names"`
-	Watch map[string]*Watch `json:"watch"`
+	Disks map[string]DiskState `json:"disks,omitempty"`
+	Names map[string]string    `json:"names"`
+	Watch map[string]*Watch    `json:"watch"`
 	// Known holds every port ever seen listening; only unseen ports raise a "new port" alert.
 	Known     map[int]bool `json:"known"`
 	Baselined bool         `json:"baselined"`
