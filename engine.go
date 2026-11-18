@@ -466,6 +466,7 @@ func (e *Engine) ping(ctx context.Context, suffix string) {
 
 func (e *Engine) Run(ctx context.Context) {
 	go e.runDisks(ctx)
+	go e.runMemory(ctx)
 	t := time.NewTicker(time.Duration(e.cfg.IntervalSec) * time.Second)
 	defer t.Stop()
 	for {

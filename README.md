@@ -32,12 +32,13 @@ Commands appear in Telegram's `/` menu (registered on every start).
 | `/watching` | Watchlist with state, tap for details |
 | `/status` | One-line summary |
 | `/disks` | Current disk space and inode usage for automatically monitored local filesystems |
+| `/memory` | Available RAM, swap usage, memory pressure, kernel OOM kills, and active alert state |
 | `/watch <port or container>` / `/unwatch ...` | Manage the watchlist |
 | `/name <port or container> <label>` | Manual name (`-` clears) |
 
 **New ports:** when a port starts listening for the first time you get `🆕 name :port is now listening` with a **Watch** button. The first run only records what is already running, so you are not flooded.
 
-Names are auto-picked: your manual name, else the container name, else the process working-directory name, else the process name. Ports, containers, and processes only alert after you watch them; disks are monitored automatically.
+Names are auto-picked: your manual name, else the container name, else the process working-directory name, else the process name. Ports, containers, and processes only alert after you watch them; disks and memory are monitored automatically.
 
 Alerts: `🔴 my-bot :8080 DOWN` / `🟢 my-bot :8080 UP (down 4m)`. A target must fail `fail_threshold` checks in a row (default 3 × 30s) before it is DOWN, so blips stay quiet. Details shows error, since when, last-seen process/dir/command, and recent history.
 
@@ -61,6 +62,50 @@ credentials, or agents are needed.
   read-only mounts, Snap loop images, and Docker overlays are excluded. Bind mounts
   of the same filesystem are counted once. New local mounts are picked up automatically.
 - Failed readings are logged with rate limiting and never count as recovery.
+
+## RAM monitoring (automatic)
+
+No additional setup or config is required. Send `/memory` for a live reading.
+Memory is checked every **30 seconds**, using Linux's `MemAvailable` estimate,
+which includes reclaimable memory rather than alerting on a high "used" percentage.
+See the [kernel meminfo documentation](https://www.kernel.org/doc/html/latest/filesystems/proc.html#meminfo).
+
+For a VPS with 16 GiB of RAM or more, the defaults are:
+
+| State | Available RAM | Sustained duration |
+|---|---|---|
+| Warning | Below 1 GiB | 5 minutes |
+| Critical | Below 500 MiB | 1 minute |
+| Recovery | Above 1.5 GiB, with low pressure | 5 minutes |
+
+Smaller VPSes scale these three limits proportionally to RAM (for example, an
+8 GiB host uses 512 MiB / 250 MiB / 768 MiB). `/memory` shows the actual limits.
+Durations require consecutive valid readings; short dips, failed readings, and
+gaps in monitoring do not count as sustained trouble or recovery.
+
+- On kernels with [Pressure Stall Information (PSI)](https://docs.kernel.org/accounting/psi.html),
+  the monitor also alerts if memory stalls persist, even with available RAM:
+  `some avg60` at least **20% for 5 minutes** gives a warning; `full avg60` at least
+  **10% for 1 minute** gives a critical alert. These are the project's initial defaults.
+  Recovery requires `some avg60` below 10% and `full avg60` below 5%, as well as
+  sufficient RAM, for five minutes. The command shows both 60-second stall averages.
+- New kernel OOM kills (`oom_kill` in `/proc/vmstat`) trigger a critical notification
+  on the next check. The first reading establishes a baseline; old kills are not
+  replayed on installation or reboot. A new OOM during an existing critical alert
+  gets one OOM notification; further kills stay quiet until sustained recovery.
+  This is a host kernel counter, not a per-process report, and does not cover
+  userspace tools such as `systemd-oomd` killing processes preemptively.
+- There are no repeating warning/critical messages or critical-to-warning downgrade
+  messages. Recovery rearms alerts. Alert state and the OOM baseline survive service
+  restarts; pending observation windows restart because downtime was not observed.
+- Swap usage is displayed, but never triggers an alert by itself. RAM checks still
+  work when PSI or OOM counters are unavailable; `/memory` reports missing features.
+- Normal checks produce no log entries. Errors use the existing ten-minute log
+  rate limit. A fixed-size memory state replaces the previous value in `state.json`;
+  no memory readings or history accumulate on disk.
+
+A sudden freeze can still prevent local alerts from being delivered. Keep the
+external Healthchecks heartbeat enabled to detect when the watcher stops responding.
 
 ## When the watcher itself is down
 
