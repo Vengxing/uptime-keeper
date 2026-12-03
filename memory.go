@@ -121,11 +121,20 @@ func memorySummary(m MemoryInfo) string {
 	return text
 }
 
-func (e *Engine) applyMemory(m MemoryInfo, now time.Time, window *memoryWindow) {
+func (e *Engine) applyMemory(m MemoryInfo, now time.Time, window *memoryWindow, capture *memoryCapture) {
 	var alert string
-	err := e.st.With(func(data *Data) { alert = window.advance(&data.Memory, m, now) })
+	var critical bool
+	err := e.st.With(func(data *Data) {
+		alert = window.advance(&data.Memory, m, now)
+		critical = alert != "" && data.Memory.Level == "critical"
+	})
 	if err != nil {
 		logLimited("memory-save", "save memory state: %v", err)
+	}
+	if critical && capture != nil {
+		if err := capture.save(e.st.path+".memory-incident.json", now, alert); err != nil {
+			logLimited("memory-capture-save", "save memory incident: %v", err)
+		}
 	}
 	if alert != "" {
 		e.notify(alert+" · <b>"+esc(diskHost())+"</b>\n"+memorySummary(m), "")
@@ -135,8 +144,11 @@ func (e *Engine) applyMemory(m MemoryInfo, now time.Time, window *memoryWindow) 
 func (e *Engine) runMemory(ctx context.Context) {
 	ticker := time.NewTicker(memoryInterval)
 	defer ticker.Stop()
+	sampler := time.NewTicker(memorySampleInterval)
+	defer sampler.Stop()
 	var window memoryWindow
-	for ctx.Err() == nil {
+	var capture memoryCapture
+	check := func() {
 		m, err := ScanMemory()
 		if err != nil {
 			// A failed reading breaks continuity; it never counts as recovery.
@@ -146,12 +158,19 @@ func (e *Engine) runMemory(ctx context.Context) {
 			if len(m.Issues) > 0 {
 				logLimited("memory-optional", "memory discovery: %s", strings.Join(m.Issues, "; "))
 			}
-			e.applyMemory(m, time.Now(), &window)
+			e.applyMemory(m, time.Now(), &window, &capture)
 		}
+	}
+	capture.sample("/proc", time.Now())
+	check()
+	for ctx.Err() == nil {
 		select {
 		case <-ctx.Done():
 			return
 		case <-ticker.C:
+			check()
+		case <-sampler.C:
+			capture.sample("/proc", time.Now())
 		}
 	}
 }

@@ -146,7 +146,7 @@ func TestMemoryOOMRestartAndReboot(t *testing.T) {
 	now := time.Unix(1000000, 0)
 	var window memoryWindow
 	step := func() {
-		eng.applyMemory(m, now, &window)
+		eng.applyMemory(m, now, &window, nil)
 		now = now.Add(memoryInterval)
 	}
 	step()

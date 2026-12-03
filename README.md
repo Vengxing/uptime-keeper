@@ -100,9 +100,16 @@ gaps in monitoring do not count as sustained trouble or recovery.
   restarts; pending observation windows restart because downtime was not observed.
 - Swap usage is displayed, but never triggers an alert by itself. RAM checks still
   work when PSI or OOM counters are unavailable; `/memory` reports missing features.
+- Every ten seconds the monitor samples Linux memory and I/O pressure, swap and
+  reclaim counters, and process activity. It keeps the preceding two minutes in
+  memory. A critical alert saves the latest capture beside `state_file` with
+  `.memory-incident.json` appended (by default `state.json.memory-incident.json`).
+  Each capture replaces the previous one. Process entries include names and PIDs,
+  RSS changes, major page faults and block I/O delay, with no command arguments.
+  With the default systemd install, read it with
+  `sudo cat /opt/uptime-keeper/state.json.memory-incident.json`.
 - Normal checks produce no log entries. Errors use the existing ten-minute log
-  rate limit. A fixed-size memory state replaces the previous value in `state.json`;
-  no memory readings or history accumulate on disk.
+  rate limit.
 
 A sudden freeze can still prevent local alerts from being delivered. Keep the
 external Healthchecks heartbeat enabled to detect when the watcher stops responding.
